@@ -40,6 +40,28 @@ Se o `npm ci` da build falhar por certificado, passe o CA como secret do BuildKi
 docker build --secret id=build_ca,src=/caminho/ca.crt --target runner -t campo-app .
 ```
 
+## Vercel (demonstração)
+
+Projeto `campo-medicao` (região de funções `gru1`, Node 22.x). O build usa o script
+`vercel-build`: `prisma migrate deploy` (pela URL **sem pooler**) → seed fictício
+opcional → `next build`.
+
+| Item | Situação |
+| --- | --- |
+| Arquivos (fotos, PDFs) | Vercel Blob **privado** `campo-medicao-arquivos` (gru1), `STORAGE_DRIVER=vercel-blob`; o token `BLOB_READ_WRITE_TOKEN` é criado pela conexão do store |
+| Banco | **Depende de configuração externa**: conectar um Postgres (Neon, região São Paulo) ao projeto em *Storage*; a integração cria `DATABASE_URL` (pooler) e `DATABASE_URL_UNPOOLED` (migrações) |
+| Sessões | `BETTER_AUTH_SECRET` (sensível, gerado) e `BETTER_AUTH_URL=https://campo-medicao.vercel.app` |
+| Dados | `APP_ENV=demo` + `SEED_DEMO_ON_BUILD=1`: o seed só roda nesse caso e é idempotente; recusa `production`/`staging` |
+| Conexões | `DB_POOL_MAX=3` por instância de função |
+
+Observações:
+
+- O sistema de arquivos das funções é efêmero; por isso o driver `local` não serve na Vercel.
+- A *Vercel Authentication* do projeto protege as URLs `*.vercel.app`; para uma demonstração
+  pública, desative-a em *Settings → Deployment Protection* ou use domínio próprio.
+- Os usuários do seed têm senha conhecida (documentada no README): use o ambiente só com dados fictícios.
+- Para produção real: `APP_ENV=production`, remover `SEED_DEMO_ON_BUILD`, banco e Blob próprios.
+
 ## Coolify (ou similar)
 
 1. Crie um recurso **Docker Compose** apontando para este repositório e use `compose.yaml`.
