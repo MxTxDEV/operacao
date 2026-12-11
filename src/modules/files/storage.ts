@@ -100,11 +100,54 @@ class S3Storage implements StorageAdapter {
   }
 }
 
+/**
+ * Vercel Blob em store PRIVADO (o disco das funções da Vercel é efêmero).
+ * Credencial: BLOB_READ_WRITE_TOKEN (criado ao conectar o store ao projeto) ou OIDC + BLOB_STORE_ID.
+ * Os arquivos continuam sendo servidos só pela rota autenticada da aplicação.
+ */
+class VercelBlobStorage implements StorageAdapter {
+  private sdk = import("@vercel/blob");
+  async put(key: string, body: Buffer, contentType: string) {
+    assertKey(key);
+    const { put } = await this.sdk;
+    await put(key, body, { access: "private", contentType, addRandomSuffix: false, allowOverwrite: false });
+  }
+  private async fetch(key: string) {
+    assertKey(key);
+    const { get } = await this.sdk;
+    const r = await get(key, { access: "private", useCache: false });
+    if (!r || r.statusCode !== 200 || !r.stream) throw new Error("Objeto não encontrado no armazenamento");
+    return r;
+  }
+  async get(key: string) {
+    const r = await this.fetch(key);
+    return { stream: r.stream, size: r.blob.size };
+  }
+  async getBuffer(key: string) {
+    const r = await this.fetch(key);
+    return Buffer.from(await new Response(r.stream).arrayBuffer());
+  }
+  async delete(key: string) {
+    assertKey(key);
+    const { del } = await this.sdk;
+    await del(key);
+  }
+  async check() {
+    const { list } = await this.sdk;
+    await list({ limit: 1 });
+  }
+}
+
 let instance: StorageAdapter | undefined;
 export function storage(): StorageAdapter {
   if (!instance) {
     const e = env();
-    instance = e.STORAGE_DRIVER === "s3" ? new S3Storage(e.S3_BUCKET!) : new LocalStorage(path.resolve(e.STORAGE_DIR));
+    instance =
+      e.STORAGE_DRIVER === "s3"
+        ? new S3Storage(e.S3_BUCKET!)
+        : e.STORAGE_DRIVER === "vercel-blob"
+          ? new VercelBlobStorage()
+          : new LocalStorage(path.resolve(e.STORAGE_DIR));
   }
   return instance;
 }

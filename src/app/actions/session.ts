@@ -5,10 +5,10 @@ import { getAuth } from "@/modules/identity/auth";
 import { getMemberships, getSession, ORG_COOKIE } from "@/modules/identity/context";
 import { rateLimit } from "@/lib/rate-limit";
 import { AppError, type ActionResult } from "@/lib/errors";
-import { isProductionLike } from "@/lib/env";
+import { secureCookies } from "@/lib/env";
 import { logger } from "@/lib/logger";
 
-const orgCookie = { httpOnly: true, sameSite: "lax" as const, secure: isProductionLike(), path: "/", maxAge: 60 * 60 * 24 * 90 };
+const orgCookie = { httpOnly: true, sameSite: "lax" as const, secure: secureCookies(), path: "/", maxAge: 60 * 60 * 24 * 90 };
 
 export async function signInAction(_prev: ActionResult | null, fd: FormData): Promise<ActionResult> {
   const email = String(fd.get("email") ?? "").trim().toLowerCase();

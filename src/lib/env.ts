@@ -5,7 +5,7 @@ const schema = z.object({
   BETTER_AUTH_SECRET: z.string().min(32, "BETTER_AUTH_SECRET deve ter ao menos 32 caracteres"),
   BETTER_AUTH_URL: z.string().url(),
   APP_ENV: z.enum(["development", "test", "demo", "staging", "production"]).default("development"),
-  STORAGE_DRIVER: z.enum(["local", "s3"]).default("local"),
+  STORAGE_DRIVER: z.enum(["local", "s3", "vercel-blob"]).default("local"),
   STORAGE_DIR: z.string().default("./.data/uploads"),
   S3_BUCKET: z.string().optional(),
   S3_REGION: z.string().optional(),
@@ -33,6 +33,9 @@ export function env(): Env {
     if (parsed.data.STORAGE_DRIVER === "s3" && !parsed.data.S3_BUCKET) {
       throw new Error("Configuração de ambiente inválida: S3_BUCKET é obrigatório com STORAGE_DRIVER=s3");
     }
+    if (parsed.data.STORAGE_DRIVER === "vercel-blob" && !process.env.BLOB_READ_WRITE_TOKEN && !process.env.BLOB_STORE_ID) {
+      throw new Error("Configuração de ambiente inválida: conecte um Vercel Blob (BLOB_READ_WRITE_TOKEN) com STORAGE_DRIVER=vercel-blob");
+    }
     cached = parsed.data;
   }
   return cached;
@@ -41,4 +44,9 @@ export function env(): Env {
 export function isProductionLike(): boolean {
   const e = process.env.APP_ENV;
   return e === "production" || e === "staging";
+}
+
+/** Cookies `Secure` em staging/produção e sempre que a URL pública for HTTPS (ex.: demo na Vercel). */
+export function secureCookies(): boolean {
+  return isProductionLike() || (process.env.BETTER_AUTH_URL ?? "").startsWith("https://");
 }

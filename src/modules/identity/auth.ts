@@ -2,7 +2,7 @@ import { betterAuth } from "better-auth";
 import { prismaAdapter } from "better-auth/adapters/prisma";
 import { nextCookies } from "better-auth/next-js";
 import { db } from "@/lib/db";
-import { isProductionLike } from "@/lib/env";
+import { secureCookies } from "@/lib/env";
 
 const trusted = (process.env.TRUSTED_ORIGINS ?? "")
   .split(",")
@@ -40,7 +40,7 @@ function createAuth() {
       },
     },
     advanced: {
-      useSecureCookies: isProductionLike(),
+      secureCookies: secureCookies(),
       cookiePrefix: "cm",
     },
     // Logs próprios em JSON (lib/logger); o Better Auth só registra erros, sem e-mails ou tokens.
